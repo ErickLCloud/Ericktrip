@@ -365,6 +365,8 @@ a{color:var(--std)}
         </div>
         <div class="sub" style="margin-top:8px">DPA = 用 VP 券或付費 DPA 走 Priority Access 入口,排隊抓 10 分。可用的設施:美女與野獸、杯麵(時間指定,有效 1 小時),以及適用設施券的巨雷山、小熊維尼、星際旅行、怪獸電力公司(幽靈公館 1/8–2/4 休止)。其他設施打勾會提示並改用一般排隊。</div>
         <div class="actions"><button class="bigbtn" id="genBtn">產出行程</button></div>
+        <div class="actions"><button class="sm" id="pubBtn">設為正式版(同步到行程網頁)</button><button class="sm" id="loadOffBtn">載入正式版</button></div>
+        <div class="sub" id="pubMsg" role="status" style="margin-top:6px">「設為正式版」會把上面這份清單存到雲端,行程網頁的 Day5/Day6 時間軸和地圖就照它顯示(兩人共用)。只改清單不按這顆,不會影響行程網頁。</div>
       </section>
 
       <section class="card" aria-label="設定">
@@ -408,7 +410,7 @@ const showOf = id => SHOWS.find(x => x.id === id);
 const DEF = D.def;
 const KEY = D.key;
 let S;
-try { S = window.SIM_EMBED ? null : (JSON.parse(localStorage.getItem(KEY)) || null); } catch(e) { S = null; }
+try { S = window.SIM_EMBED ? (window.SIM_PLAN || null) : (JSON.parse(localStorage.getItem(KEY)) || null); } catch(e) { S = null; }
 const okS = s => s && Array.isArray(s.rows) && s.rows.every(r => r && P[r.k] && /^\d\d:\d\d$/.test(r.t)) && Array.isArray(s.fixed) && P[s.startLoc] && P[s.endLoc] && s.speed && s.crowd;
 if (!okS(S)) S = JSON.parse(JSON.stringify(DEF));
 const save = () => { if (window.SIM_EMBED) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
@@ -506,6 +508,27 @@ $('endLoc').onchange = e => { S.endLoc = e.target.value; edited(); flash(S.endLo
 $('speed').oninput = e => { S.speed = +e.target.value; labels(); edited(); };
 $('crowd').oninput = e => { S.crowd = +e.target.value; labels(); edited(); };
 $('genBtn').onclick = () => generate();
+const SB = 'https://ragektutcdvfgbtllxpk.supabase.co/rest/v1/trip_disney_plan', SBK = 'sb_publishable_ZZRngWjc93wW6s9EHegC1Q_sgo34WkC', PARK = KEY.slice(0,3);
+const pubMsg = m => { const e = $('pubMsg'); if (e) e.textContent = m; };
+const planOf = () => ({rows:S.rows.map(r => ({k:r.k, t:r.t, dpa:!!r.dpa})), fixed:S.fixed.slice(), startT:S.startT, startLoc:S.startLoc, endLoc:S.endLoc, speed:S.speed, crowd:S.crowd});
+$('pubBtn').onclick = () => {
+  if (!S.rows.length && !S.fixed.length) { pubMsg('清單是空的,不能設為正式版。'); return; }
+  if (!confirm('把目前這份清單設為正式版?行程網頁 Day' + (PARK==='tdl'?5:6) + ' 會改照這份顯示(兩人共用)。')) return;
+  generate(); pubMsg('上傳中…');
+  fetch(SB + '?park=eq.' + PARK, {method:'PATCH', headers:{apikey:SBK, 'Content-Type':'application/json', Prefer:'return=representation'}, body:JSON.stringify({plan:planOf()})})
+    .then(r => r.ok ? r.json() : Promise.reject('HTTP ' + r.status))
+    .then(a => { if (!a.length) throw '雲端沒有這個園區的資料列'; pubMsg('已設為正式版(' + new Date(a[0].updated_at).toLocaleString('zh-TW') + ')。行程網頁重新整理後 Day' + (PARK==='tdl'?5:6) + ' 就會更新。'); })
+    .catch(e => pubMsg('上傳失敗(' + e + '),請稍後再試。'));
+};
+$('loadOffBtn').onclick = () => {
+  pubMsg('讀取中…');
+  fetch(SB + '?park=eq.' + PARK + '&select=plan,updated_at', {headers:{apikey:SBK}})
+    .then(r => r.ok ? r.json() : Promise.reject('HTTP ' + r.status))
+    .then(a => { const p = a[0] && a[0].plan; if (!okS(p)) { pubMsg('雲端沒有可用的正式版。'); return; }
+      S = JSON.parse(JSON.stringify(p)); buildSettings(); edited(); generate();
+      pubMsg('已載入正式版(' + new Date(a[0].updated_at).toLocaleString('zh-TW') + ')。'); })
+    .catch(e => pubMsg('讀取失敗(' + e + ')。'));
+};
 
 /* ---------- scheduler: follow the user's times, flag what does not fit ---------- */
 function plan(){
@@ -1140,6 +1163,8 @@ a{color:var(--std)}
         </div>
         <div class="sub" style="margin-top:8px">DPA = 用 VP 券或付費 DPA 走 Priority Access 入口,排隊抓 10 分。可用的設施:冰雪、小飛俠、樂佩、翱翔、玩具總動員(時間指定,有效 1 小時)、驚魂古塔,以及適用設施券的印第安納瓊斯、忿怒雙神、海龜對話、尼莫、神燈劇場、海底兩萬哩。其他設施打勾會提示並改用一般排隊。</div>
         <div class="actions"><button class="bigbtn" id="genBtn">產出行程</button></div>
+        <div class="actions"><button class="sm" id="pubBtn">設為正式版(同步到行程網頁)</button><button class="sm" id="loadOffBtn">載入正式版</button></div>
+        <div class="sub" id="pubMsg" role="status" style="margin-top:6px">「設為正式版」會把上面這份清單存到雲端,行程網頁的 Day5/Day6 時間軸和地圖就照它顯示(兩人共用)。只改清單不按這顆,不會影響行程網頁。</div>
       </section>
 
       <section class="card" aria-label="設定">
@@ -1198,7 +1223,7 @@ const DEF = {
 };
 const KEY = 'tds13.sim.v5';
 let S;
-try { S = window.SIM_EMBED ? null : (JSON.parse(localStorage.getItem(KEY)) || null); } catch(e) { S = null; }
+try { S = window.SIM_EMBED ? (window.SIM_PLAN || null) : (JSON.parse(localStorage.getItem(KEY)) || null); } catch(e) { S = null; }
 const okS = s => s && Array.isArray(s.rows) && s.rows.every(r => r && P[r.k] && /^\d\d:\d\d$/.test(r.t)) && Array.isArray(s.fixed) && P[s.startLoc] && P[s.endLoc] && s.speed && s.crowd;
 if (!okS(S)) S = JSON.parse(JSON.stringify(DEF));
 const save = () => { if (window.SIM_EMBED) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
@@ -1296,6 +1321,27 @@ $('endLoc').onchange = e => { S.endLoc = e.target.value; edited(); flash(S.endLo
 $('speed').oninput = e => { S.speed = +e.target.value; labels(); edited(); };
 $('crowd').oninput = e => { S.crowd = +e.target.value; labels(); edited(); };
 $('genBtn').onclick = () => generate();
+const SB = 'https://ragektutcdvfgbtllxpk.supabase.co/rest/v1/trip_disney_plan', SBK = 'sb_publishable_ZZRngWjc93wW6s9EHegC1Q_sgo34WkC', PARK = KEY.slice(0,3);
+const pubMsg = m => { const e = $('pubMsg'); if (e) e.textContent = m; };
+const planOf = () => ({rows:S.rows.map(r => ({k:r.k, t:r.t, dpa:!!r.dpa})), fixed:S.fixed.slice(), startT:S.startT, startLoc:S.startLoc, endLoc:S.endLoc, speed:S.speed, crowd:S.crowd});
+$('pubBtn').onclick = () => {
+  if (!S.rows.length && !S.fixed.length) { pubMsg('清單是空的,不能設為正式版。'); return; }
+  if (!confirm('把目前這份清單設為正式版?行程網頁 Day' + (PARK==='tdl'?5:6) + ' 會改照這份顯示(兩人共用)。')) return;
+  generate(); pubMsg('上傳中…');
+  fetch(SB + '?park=eq.' + PARK, {method:'PATCH', headers:{apikey:SBK, 'Content-Type':'application/json', Prefer:'return=representation'}, body:JSON.stringify({plan:planOf()})})
+    .then(r => r.ok ? r.json() : Promise.reject('HTTP ' + r.status))
+    .then(a => { if (!a.length) throw '雲端沒有這個園區的資料列'; pubMsg('已設為正式版(' + new Date(a[0].updated_at).toLocaleString('zh-TW') + ')。行程網頁重新整理後 Day' + (PARK==='tdl'?5:6) + ' 就會更新。'); })
+    .catch(e => pubMsg('上傳失敗(' + e + '),請稍後再試。'));
+};
+$('loadOffBtn').onclick = () => {
+  pubMsg('讀取中…');
+  fetch(SB + '?park=eq.' + PARK + '&select=plan,updated_at', {headers:{apikey:SBK}})
+    .then(r => r.ok ? r.json() : Promise.reject('HTTP ' + r.status))
+    .then(a => { const p = a[0] && a[0].plan; if (!okS(p)) { pubMsg('雲端沒有可用的正式版。'); return; }
+      S = JSON.parse(JSON.stringify(p)); buildSettings(); edited(); generate();
+      pubMsg('已載入正式版(' + new Date(a[0].updated_at).toLocaleString('zh-TW') + ')。'); })
+    .catch(e => pubMsg('讀取失敗(' + e + ')。'));
+};
 
 /* ---------- scheduler: follow the user's times, flag what does not fit ---------- */
 function plan(){
@@ -1739,6 +1785,7 @@ buildFixed(); buildRows(); buildSettings(); buildEvidence(); applyV();
 var DATA = JSON.parse(document.getElementById('data').textContent);
 var TABS = ['tdl','tds','shop','food','crowd','events'];
 var frames = {};
+var PLANJS = 'null';
 var EMBED = (location.search.match(/[?&]embed=(tdl|tds)\b/)||[])[1] || '';
 if(EMBED) document.documentElement.classList.add('embed');
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -1756,7 +1803,7 @@ function ensureFrame(t, cb){
   var rec = {el:f, loaded:false, q: cb?[cb]:[]};
   frames[t]=rec;
   f.addEventListener('load', function(){ rec.loaded=true; var q=rec.q; rec.q=[]; q.forEach(function(fn){fn(f);}); });
-  f.srcdoc = (EMBED ? '<script>window.SIM_EMBED=1<\/script><style>header,.tabs,#pane-ev,.foot,.splitter,.wide-only,section[aria-label="固定行程"],section[aria-label="我的行程"],section[aria-label="設定"],.sg .sm{display:none!important}main{grid-template-columns:1fr!important;row-gap:12px}.mapwrap{position:static!important;box-shadow:none!important}.mapview{max-height:none!important}.maplegend{display:flex!important}body{padding-block:0 8px!important}</style>' : '') + restoreSrc('src-'+t);
+  f.srcdoc = (EMBED ? '<script>window.SIM_EMBED=1;window.SIM_PLAN='+PLANJS+'<\/script><style>header,.tabs,#pane-ev,.foot,.splitter,.wide-only,section[aria-label="固定行程"],section[aria-label="我的行程"],section[aria-label="設定"],.sg .sm{display:none!important}main{grid-template-columns:1fr!important;row-gap:12px}.mapwrap{position:static!important;box-shadow:none!important}.mapview{max-height:none!important}.maplegend{display:flex!important}body{padding-block:0 8px!important}</style>' : '') + restoreSrc('src-'+t);
   $('v-'+t).appendChild(f);
 }
 
@@ -1962,13 +2009,38 @@ segBind('ev-park', function(p){ evPark=p; renderEvents(); });
 
 /* ---------- 啟動 ---------- */
 if(EMBED){
-  show(EMBED, true);
-  ensureFrame(EMBED, function(f){
-    var d=f.contentDocument, b=d.getElementById('genBtn'); if(b) b.click();
-    var fit=function(){ var hh=Math.ceil(d.documentElement.scrollHeight); f.style.height=hh+'px';
-      try{ parent.postMessage({disneyRouteHeight:Math.ceil(document.body.getBoundingClientRect().height)},'*'); }catch(e){} };
-    fit(); if(window.ResizeObserver) new ResizeObserver(fit).observe(d.body); setTimeout(fit,500); setTimeout(fit,1500);
-  });
+  var SRC='default', UPD='';
+  var clean=function(p){
+    var T=/^\d\d:\d\d$/, W=/^[\w-]{1,40}$/;
+    if(!p||!Array.isArray(p.rows)||!Array.isArray(p.fixed)||p.rows.length>60||p.fixed.length>20) return null;
+    for(var i=0;i<p.rows.length;i++){ var r=p.rows[i]; if(!r||!W.test(r.k)||!T.test(r.t)) return null; }
+    for(var j=0;j<p.fixed.length;j++){ if(!/^[\w-]{1,40}@\d\d:\d\d$/.test(p.fixed[j])) return null; }
+    if(!T.test(p.startT)||!W.test(p.startLoc)||!W.test(p.endLoc)) return null;
+    var sp=+p.speed, cr=+p.crowd; if(!(sp>=30&&sp<=120)||!(cr>=0.3&&cr<=3)) return null;
+    return {rows:p.rows.map(function(r){return {k:r.k,t:r.t,dpa:!!r.dpa};}),fixed:p.fixed.slice(),startT:p.startT,startLoc:p.startLoc,endLoc:p.endLoc,speed:sp,crowd:cr};
+  };
+  var go=function(){
+    show(EMBED, true);
+    ensureFrame(EMBED, function(f){
+      var d=f.contentDocument, b=d.getElementById('genBtn'); if(b) b.click();
+      var txt=function(li,s){var e=li.querySelector(s);return e?e.textContent.replace(/\s+/g,' ').trim():'';};
+      var items=[].map.call(d.querySelectorAll('#tl li[data-n]'),function(li){
+        return {t:txt(li,'.t'),lab:txt(li,'.badge'),n:txt(li,'.nm'),chip:txt(li,'.chip'),sched:txt(li,':scope > span > .sub'),
+                d:txt(li,'.d'),errs:txt(li,'.errs'),note:txt(li,'.note'),bad:li.classList.contains('bad')};
+      });
+      var head=d.querySelector('#result .msg');
+      var plan={park:EMBED,src:SRC,updated:UPD,items:items,msg:head?head.textContent.trim():'',bad:!!(head&&head.classList.contains('bad'))};
+      var fit=function(){ var hh=Math.ceil(d.documentElement.scrollHeight); f.style.height=hh+'px';
+        try{ parent.postMessage({disneyRouteHeight:Math.ceil(document.body.getBoundingClientRect().height),disneyPlan:plan},'*'); }catch(e){} };
+      fit(); if(window.ResizeObserver) new ResizeObserver(fit).observe(d.body); setTimeout(fit,500); setTimeout(fit,1500);
+    });
+  };
+  var ctl=window.AbortController?new AbortController():null; var tmo=setTimeout(function(){ if(ctl) ctl.abort(); },6000);
+  fetch('https://ragektutcdvfgbtllxpk.supabase.co/rest/v1/trip_disney_plan?park=eq.'+EMBED+'&select=plan,updated_at',{headers:{apikey:'sb_publishable_ZZRngWjc93wW6s9EHegC1Q_sgo34WkC'},signal:ctl?ctl.signal:undefined})
+    .then(function(r){return r.ok?r.json():null;})
+    .then(function(a){ var p=a&&a[0]&&clean(a[0].plan); if(p){ PLANJS=JSON.stringify(p).replace(/</g,'\\u003c'); SRC='cloud'; UPD=a[0].updated_at||''; } })
+    .catch(function(){})
+    .then(function(){ clearTimeout(tmo); go(); });
   return;
 }
 var start = location.hash.slice(1);
