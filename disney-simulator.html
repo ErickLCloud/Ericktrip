@@ -29,6 +29,7 @@ main{flex:1 1 auto;min-height:0;position:relative}
 .view.on{display:block}
 .view.sim.on{display:block;overflow:hidden}
 iframe.simf{width:100%;height:100%;border:0;display:block;background:var(--bg)}
+html.embed,html.embed body{height:auto}html.embed nav#idx{display:none}html.embed .view.sim.on{height:auto;overflow:visible}html.embed iframe.simf{height:900px}
 .pad{max-width:1100px;margin:0 auto;padding:16px 16px 40px}
 h2{margin:4px 0 6px;font-size:20px;color:var(--harbor)}
 .sub{color:var(--mute);font-size:13px;line-height:1.6}
@@ -407,10 +408,10 @@ const showOf = id => SHOWS.find(x => x.id === id);
 const DEF = D.def;
 const KEY = D.key;
 let S;
-try { S = JSON.parse(localStorage.getItem(KEY)) || null; } catch(e) { S = null; }
+try { S = window.SIM_EMBED ? null : (JSON.parse(localStorage.getItem(KEY)) || null); } catch(e) { S = null; }
 const okS = s => s && Array.isArray(s.rows) && s.rows.every(r => r && P[r.k] && /^\d\d:\d\d$/.test(r.t)) && Array.isArray(s.fixed) && P[s.startLoc] && P[s.endLoc] && s.speed && s.crowd;
 if (!okS(S)) S = JSON.parse(JSON.stringify(DEF));
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+const save = () => { if (window.SIM_EMBED) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
 
 /* ---------- models ---------- */
 function walkM(a,b){ if(a===b) return 0; const i=D.keys.indexOf(P[a].osm||a), j=D.keys.indexOf(P[b].osm||b); return D.dist[i][j]; }
@@ -1197,10 +1198,10 @@ const DEF = {
 };
 const KEY = 'tds13.sim.v5';
 let S;
-try { S = JSON.parse(localStorage.getItem(KEY)) || null; } catch(e) { S = null; }
+try { S = window.SIM_EMBED ? null : (JSON.parse(localStorage.getItem(KEY)) || null); } catch(e) { S = null; }
 const okS = s => s && Array.isArray(s.rows) && s.rows.every(r => r && P[r.k] && /^\d\d:\d\d$/.test(r.t)) && Array.isArray(s.fixed) && P[s.startLoc] && P[s.endLoc] && s.speed && s.crowd;
 if (!okS(S)) S = JSON.parse(JSON.stringify(DEF));
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+const save = () => { if (window.SIM_EMBED) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
 
 /* ---------- models ---------- */
 function walkM(a,b){ if(a===b) return 0; const i=D.keys.indexOf(P[a].osm||a), j=D.keys.indexOf(P[b].osm||b); return D.dist[i][j]; }
@@ -1738,6 +1739,8 @@ buildFixed(); buildRows(); buildSettings(); buildEvidence(); applyV();
 var DATA = JSON.parse(document.getElementById('data').textContent);
 var TABS = ['tdl','tds','shop','food','crowd','events'];
 var frames = {};
+var EMBED = (location.search.match(/[?&]embed=(tdl|tds)\b/)||[])[1] || '';
+if(EMBED) document.documentElement.classList.add('embed');
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function safeUrl(u){return /^https?:\/\//.test(u||'')?u:'#';}
 function $(id){return document.getElementById(id);}
@@ -1753,7 +1756,7 @@ function ensureFrame(t, cb){
   var rec = {el:f, loaded:false, q: cb?[cb]:[]};
   frames[t]=rec;
   f.addEventListener('load', function(){ rec.loaded=true; var q=rec.q; rec.q=[]; q.forEach(function(fn){fn(f);}); });
-  f.srcdoc = restoreSrc('src-'+t);
+  f.srcdoc = (EMBED ? '<script>window.SIM_EMBED=1<\/script><style>header,.tabs,#pane-ev,.foot,.splitter,.wide-only,section[aria-label="固定行程"],section[aria-label="我的行程"],section[aria-label="設定"],.sg .sm{display:none!important}main{grid-template-columns:1fr!important;row-gap:12px}.mapwrap{position:static!important;box-shadow:none!important}.mapview{max-height:none!important}.maplegend{display:flex!important}body{padding-block:0 8px!important}</style>' : '') + restoreSrc('src-'+t);
   $('v-'+t).appendChild(f);
 }
 
@@ -1958,6 +1961,16 @@ function renderEvents(){
 segBind('ev-park', function(p){ evPark=p; renderEvents(); });
 
 /* ---------- 啟動 ---------- */
+if(EMBED){
+  show(EMBED, true);
+  ensureFrame(EMBED, function(f){
+    var d=f.contentDocument, b=d.getElementById('genBtn'); if(b) b.click();
+    var fit=function(){ var hh=Math.ceil(d.documentElement.scrollHeight); f.style.height=hh+'px';
+      try{ parent.postMessage({disneyRouteHeight:Math.ceil(document.body.getBoundingClientRect().height)},'*'); }catch(e){} };
+    fit(); if(window.ResizeObserver) new ResizeObserver(fit).observe(d.body); setTimeout(fit,500); setTimeout(fit,1500);
+  });
+  return;
+}
 var start = location.hash.slice(1);
 if(TABS.indexOf(start)<0){ try{ start = localStorage.getItem('tdr.host.tab'); }catch(e){ start=null; } }
 show(TABS.indexOf(start)>=0?start:'tdl', true);
