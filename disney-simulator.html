@@ -2023,6 +2023,7 @@ if(EMBED){
     show(EMBED, true);
     ensureFrame(EMBED, function(f){
       var d=f.contentDocument, b=d.getElementById('genBtn'); if(b) b.click();
+      if(/[?&]maponly\b/.test(location.search)){ var st=d.createElement('style'); st.textContent='main>.col,main>.splitter{display:none!important}main{display:block!important}main>.mapwrap{width:100%!important;max-width:none!important}'; d.head.appendChild(st); }
       var txt=function(li,s){var e=li.querySelector(s);return e?e.textContent.replace(/\s+/g,' ').trim():'';};
       var items=[].map.call(d.querySelectorAll('#tl li[data-n]'),function(li){
         return {t:txt(li,'.t'),lab:txt(li,'.badge'),n:txt(li,'.nm'),chip:txt(li,'.chip'),sched:txt(li,':scope > span > .sub'),
